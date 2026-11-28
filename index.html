@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0ec">
+  <meta name="description" content="社科书架：一份持续整理的社会科学与思想史书目。">
+  <title>社科书架</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23eef0ec'/%3E%3Cpath d='M12 7L21 13L23 24L14 31L4 27L1 16Z' fill='%23c52b28'/%3E%3Cpath d='M30 9L40 30H22Z' fill='%2320221f'/%3E%3C/svg%3E">
+  <script src="theme.js?v=20261118-night"></script>
+  <link rel="stylesheet" href="styles.css?v=20261118-night">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-heading">
+    <a class="brand" href="#shelf" aria-label="社科书架首页">
+      <span class="brand-mark" aria-hidden="true">社</span>
+      <span>社科书架</span>
+    </a>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换夜间模式" aria-pressed="false">夜间模式</button>
+    </div>
+    <div class="tools" id="shelf-tools">
+      <label class="visually-hidden" for="book-search">搜索书目</label>
+      <input id="book-search" type="search" placeholder="搜索书名或作者" autocomplete="off" enterkeyhint="search">
+      <output id="shelf-count" aria-live="polite"></output>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="shelf-view" aria-label="藏书列表">
+      <div class="shelf-controls">
+        <span class="category-label">按主题</span>
+        <nav id="category-filters" class="category-filters" aria-label="按主题筛选"></nav>
+      </div>
+      <div id="book-list" class="book-list" aria-live="polite"></div>
+      <p id="empty-state" class="empty-state" hidden>没有找到这本书。</p>
+    </section>
+
+    <section id="reader-view" class="reader" aria-label="在线阅读" hidden>
+      <div class="reader-header" role="group" aria-label="阅读工具栏">
+        <button id="back-button" class="quiet-button" type="button">返回书架</button>
+        <div class="reader-header-tools">
+          <span id="reader-position" class="reader-position"></span>
+          <details id="font-settings" class="font-settings">
+            <summary>阅读设置</summary>
+            <div class="font-menu" aria-label="阅读设置">
+              <div class="theme-settings" role="group" aria-label="显示模式">
+                <span>显示模式</span>
+                <div class="theme-options">
+                  <button type="button" data-theme-choice="light" aria-pressed="false">日间</button>
+                  <button type="button" data-theme-choice="dark" aria-pressed="false">夜间</button>
+                  <button type="button" data-theme-choice="system" aria-pressed="false">跟随系统</button>
+                </div>
+              </div>
+              <div class="font-options" role="group" aria-label="阅读字体">
+                <button type="button" data-reading-font="hanyi" aria-pressed="false">汉仪书仿55w</button>
+                <button type="button" data-reading-font="fangsong" aria-pressed="false">字体管家仿宋</button>
+              </div>
+              <div class="reading-size-control">
+                <label for="reading-size">正文字号 <output id="reading-size-value" for="reading-size"></output></label>
+                <input id="reading-size" type="range" min="14" max="30" step="0.1" aria-label="正文字号">
+                <button id="reset-reading-size" class="reset-reading-size" type="button">恢复默认字号</button>
+              </div>
+            </div>
+          </details>
+          <button id="toggle-contents" class="contents-toggle" type="button" aria-controls="chapter-list" aria-expanded="true">收起目录</button>
+        </div>
+      </div>
+      <div id="reader-layout" class="reader-layout">
+        <aside id="contents-panel" class="contents">
+          <div class="contents-header">
+            <h2>目录</h2>
+            <button id="close-contents" class="contents-close quiet-button" type="button">关闭目录</button>
+          </div>
+          <nav id="chapter-list" aria-label="章节目录"></nav>
+        </aside>
+        <article class="reading-page">
+          <p id="reading-book-title" class="reading-book-title"></p>
+          <h2 id="chapter-title"></h2>
+          <p id="annotation-notice" class="annotation-notice" role="note" hidden></p>
+          <div id="chapter-content" class="chapter-content" tabindex="-1"></div>
+          <div class="chapter-navigation">
+            <button id="previous-chapter" class="nav-button" type="button">上一章</button>
+            <button id="next-chapter" class="nav-button primary" type="button">下一章</button>
+          </div>
+        </article>
+      </div>
+      <button id="contents-backdrop" class="contents-backdrop" type="button" aria-label="关闭目录" tabindex="-1" hidden></button>
+    </section>
+  </main>
+  <footer class="site-footer">友情链接：<a href="https://merryrevolution.github.io/zuoren-shelf/" target="_blank" rel="noopener noreferrer">左人书架 GitHub Pages</a></footer>
+  <script src="app.js?v=20261118-night" defer></script>
+</body>
+</html>
+
