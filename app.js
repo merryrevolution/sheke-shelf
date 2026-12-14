@@ -22,6 +22,7 @@ const readingSizeKey = "sheke-reading-size:v1";
 const readingSizeInput = document.querySelector("#reading-size");
 const readingSizeValue = document.querySelector("#reading-size-value");
 const resetReadingSize = document.querySelector("#reset-reading-size");
+const homeTitle = document.title;
 let hasCustomReadingSize = false;
 let books = [];
 let chapters = [];
@@ -104,6 +105,70 @@ async function loadBooks() {
   books = (data.books || []).filter(book => Number(book.chapterCount) > 0);
   renderCategoryFilters();
   renderBooks(books);
+  await applyRouteFromLocation("replace");
+}
+
+function parseRouteTarget() {
+  const params = new URLSearchParams(location.search);
+  const bookId = params.get("book") || (location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "");
+  const chapterParam = Number.parseInt(params.get("chapter") || "", 10);
+  const chapterIndex = Number.isFinite(chapterParam) && chapterParam > 0 ? chapterParam - 1 : 0;
+  return { bookId, chapterIndex };
+}
+
+function buildBookUrl(bookId, chapterIndex = 0) {
+  const url = new URL(location.href);
+  url.hash = "";
+  url.searchParams.delete("book");
+  url.searchParams.delete("chapter");
+  if (bookId) {
+    url.searchParams.set("book", bookId);
+    if (chapterIndex > 0) url.searchParams.set("chapter", String(chapterIndex + 1));
+  }
+  return url.pathname + url.search;
+}
+
+function syncDocumentTitle(book, chapterTitleText) {
+  if (!book) {
+    document.title = homeTitle;
+    return;
+  }
+  document.title = chapterTitleText
+    ? `${chapterTitleText}｜${book.title}｜社科书架`
+    : `${book.title}｜社科书架`;
+}
+
+function resetToShelfView(updateHistory = false) {
+  readerView.hidden = true;
+  document.body.classList.remove("reading-active", "reader-contents-open");
+  setContentsCollapsed(true);
+  setReaderControlsVisible(false);
+  shelfView.hidden = false;
+  document.querySelector("#shelf-tools").hidden = false;
+  activeBook = null;
+  chapters = [];
+  activeIndex = 0;
+  syncDocumentTitle(null);
+  if (updateHistory) history.replaceState(null, "", location.pathname);
+}
+
+async function applyRouteFromLocation(historyMode = "replace") {
+  const { bookId, chapterIndex } = parseRouteTarget();
+  if (!bookId || bookId === "shelf") {
+    if (!readerView.hidden) resetToShelfView(false);
+    return;
+  }
+  const target = books.find(book => book.id === bookId);
+  if (!target) {
+    if (!readerView.hidden) resetToShelfView(false);
+    return;
+  }
+  if (activeBook?.id === target.id && !readerView.hidden) {
+    const safeIndex = Math.max(0, Math.min(chapterIndex, Math.max(0, chapters.length - 1)));
+    if (safeIndex !== activeIndex) await showChapter(safeIndex, historyMode);
+    return;
+  }
+  await openBook(target, activeBookTrigger, chapterIndex, historyMode);
 }
 
 function renderCategoryFilters() {
@@ -203,7 +268,7 @@ function renderBooks(items) {
   }
 }
 
-async function openBook(book, trigger) {
+async function openBook(book, trigger, initialChapterIndex = 0, historyMode = "push") {
   const chapterSource = book.chapterManifest || `books/${encodeURIComponent(book.id)}/chapters.json`;
   const response = await fetch(chapterSource, { cache: "no-store" });
   if (!response.ok) return;
@@ -211,7 +276,8 @@ async function openBook(book, trigger) {
   activeBook = book;
   activeBookTrigger = trigger;
   chapters = data.chapters || [];
-  activeIndex = 0;
+  const safeIndex = Math.max(0, Math.min(initialChapterIndex, Math.max(0, chapters.length - 1)));
+  activeIndex = safeIndex;
   shelfView.hidden = true;
   readerView.hidden = false;
   document.body.classList.add("reading-active");
@@ -220,8 +286,7 @@ async function openBook(book, trigger) {
   document.querySelector("#shelf-tools").hidden = true;
   readerTitle.textContent = `${book.title} · ${book.author}`;
   renderChapterList();
-  await showChapter(0);
-  location.hash = book.id;
+  await showChapter(safeIndex, historyMode);
 }
 
 function renderChapterList() {
@@ -292,7 +357,7 @@ function setReaderControlsVisible(visible, autoHide = false) {
   }
 }
 
-async function showChapter(index) {
+async function showChapter(index, historyMode = "replace") {
   if (!chapters[index]) return;
   const requestId = ++chapterRequestId;
   const bookId = activeBook?.id;
@@ -301,6 +366,12 @@ async function showChapter(index) {
   activeIndex = index;
   const chapter = chapters[index];
   chapterTitle.textContent = chapter.title;
+  syncDocumentTitle(activeBook, chapter.title);
+  if (bookId && historyMode !== "none") {
+    const targetUrl = buildBookUrl(bookId, index);
+    if (historyMode === "push") history.pushState({ book: bookId, chapter: index + 1 }, "", targetUrl);
+    else if (location.pathname + location.search !== targetUrl || location.hash) history.replaceState({ book: bookId, chapter: index + 1 }, "", targetUrl);
+  }
   chapterContent.replaceChildren();
   const links = chapterList.querySelectorAll(".chapter-link");
   links.forEach((link, i) => link.setAttribute("aria-current", i === index ? "page" : "false"));
@@ -325,7 +396,9 @@ async function showChapter(index) {
   }
 
   if (requestId !== chapterRequestId) return;
-  chapterTitle.textContent = content.title || chapter.title;
+  const resolvedTitle = content.title || chapter.title;
+  chapterTitle.textContent = resolvedTitle;
+  syncDocumentTitle(activeBook, resolvedTitle);
   const sourceParagraphs = content.paragraphs || [];
   for (const paragraph of sourceParagraphs) chapterContent.append(renderParagraph(paragraph));
   readerPosition.textContent = `${index + 1} / ${chapters.length}`;
@@ -655,6 +728,7 @@ document.querySelector("#back-button").addEventListener("click", () => {
   setReaderControlsVisible(false);
   shelfView.hidden = false;
   document.querySelector("#shelf-tools").hidden = false;
+  if (typeof homeTitle === "string") document.title = homeTitle;
   history.replaceState(null, "", location.pathname);
   // Return focus to a non-editable control, never summon the mobile keyboard.
   const returnTarget = activeBookTrigger?.isConnected ? activeBookTrigger : document.querySelector(".brand");
@@ -676,6 +750,9 @@ loadBooks().catch(() => {
   document.querySelector("#empty-state").hidden = false;
 });
 
+window.addEventListener("popstate", () => {
+  if (books.length) applyRouteFromLocation("none");
+});
 
 window.addEventListener("sheke-theme-change", syncReaderSurface);
 syncReaderSurface();
