@@ -184,6 +184,8 @@ a:hover { color: var(--accent); }
   font-size: 0.88rem;
   color: var(--muted);
 }
+.friend-link-item::before { content: " · "; color: var(--muted); }
+.friend-link-item[hidden] { display: none; }
 @media (max-width: 640px) {
   .seo-topbar, .seo-main, .seo-footer { width: calc(100% - 1.5rem); }
   .seo-hero, .seo-section { padding: 1.1rem 1rem; }

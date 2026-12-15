@@ -150,9 +150,11 @@ button:active { transform: translateY(1px); }
 .chapter-content p, .chapter-content .reading-paragraph { margin: 0 0 1.2em; }
 .chapter-content img { display: block; max-width: 100%; height: auto; margin: 1.5rem auto; }
 .chapter-navigation { display: flex; justify-content: space-between; gap: .8rem; margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-.site-footer { display: flex; width: min(calc(100% - 4rem), 112rem); margin: 0 auto; justify-content: flex-end; gap: .35rem; padding: 1.5rem 0 1.2rem; color: var(--muted); font-size: .88rem; background: var(--surface); }
+.site-footer { display: flex; flex-wrap: wrap; width: min(calc(100% - 4rem), 112rem); margin: 0 auto; justify-content: flex-end; gap: .35rem; padding: 1.5rem 0 1.2rem; color: var(--muted); font-size: .88rem; background: var(--surface); }
 .site-footer a { color: var(--accent-strong); text-decoration-thickness: 1px; text-underline-offset: .16em; }
 .site-footer a:hover { color: var(--accent); }
+.friend-link-item::before { content: " · "; color: var(--muted); }
+.friend-link-item[hidden] { display: none; }
 @media (min-width: 721px) and (max-width: 1000px) {
   .category-filters { flex-wrap: nowrap; overflow-x: auto; }
 }
