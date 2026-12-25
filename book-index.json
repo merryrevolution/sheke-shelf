@@ -1,14 +1,6 @@
 {
   "books": [
     {
-      "id": "schelling-transcendental-idealism",
-      "title": "先验唯心论体系",
-      "author": "谢林",
-      "category": "哲学与思想史",
-      "stateLabel": "扫描版 · 待 OCR",
-      "chapterCount": 0
-    },
-    {
       "id": "guns-germs-and-steel",
       "title": "枪炮、病菌与钢铁：人类社会的命运",
       "author": "贾雷德·戴蒙德",
@@ -31,14 +23,6 @@
       "category": "社会与劳动",
       "stateLabel": "文字版 · 13 节",
       "chapterCount": 13
-    },
-    {
-      "id": "factory-girl-ding-yan",
-      "title": "工厂女孩",
-      "author": "丁燕",
-      "category": "社会与劳动",
-      "stateLabel": "扫描版 · 待 OCR",
-      "chapterCount": 0
     },
     {
       "id": "chinese-ancient-history-vol1",

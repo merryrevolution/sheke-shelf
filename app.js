@@ -99,7 +99,7 @@ try {
 }
 
 async function loadBooks() {
-  const response = await fetch("book-index.json?v=20261002", { cache: "no-store" });
+  const response = await fetch("book-index.json");
   if (!response.ok) throw new Error("无法读取书目数据");
   const data = await response.json();
   books = (data.books || []).filter(book => Number(book.chapterCount) > 0);
@@ -218,6 +218,7 @@ const bookCoverArtwork = {
   "reactionary-saint-confucius": 14,
   "life-of-klim-samgin": 15,
   "mother-gorky": 15,
+  "monopoly-capital-introduction": 14,
 };
 
 function createBookCover(book) {
@@ -270,7 +271,7 @@ function renderBooks(items) {
 
 async function openBook(book, trigger, initialChapterIndex = 0, historyMode = "push") {
   const chapterSource = book.chapterManifest || `books/${encodeURIComponent(book.id)}/chapters.json`;
-  const response = await fetch(chapterSource, { cache: "no-store" });
+  const response = await fetch(chapterSource);
   if (!response.ok) return;
   const data = await response.json();
   activeBook = book;
@@ -382,7 +383,7 @@ async function showChapter(index, historyMode = "replace") {
   try {
     if (chapter.file) {
       readerPosition.textContent = `${index + 1} / ${chapters.length} · 正在加载`;
-      const response = await fetch(chapter.file, { cache: "no-store" });
+      const response = await fetch(chapter.file);
       if (!response.ok) throw new Error("无法读取章节正文");
       content = await response.json();
     }
@@ -430,7 +431,7 @@ async function loadBookAnnotations(bookId) {
   const source = bookAnnotationSources[bookId];
   if (!source) return null;
   if (!annotationCache.has(bookId)) {
-    annotationCache.set(bookId, fetch(source, { cache: "no-store" }).then(async response => {
+    annotationCache.set(bookId, fetch(source).then(async response => {
       if (!response.ok) throw new Error("无法读取注释数据");
       return response.json();
     }));
@@ -722,14 +723,7 @@ desktopReader.addEventListener("change", () => {
 });
 
 document.querySelector("#back-button").addEventListener("click", () => {
-  readerView.hidden = true;
-  document.body.classList.remove("reading-active", "reader-contents-open");
-  setContentsCollapsed(true);
-  setReaderControlsVisible(false);
-  shelfView.hidden = false;
-  document.querySelector("#shelf-tools").hidden = false;
-  if (typeof homeTitle === "string") document.title = homeTitle;
-  history.replaceState(null, "", location.pathname);
+  resetToShelfView(true);
   // Return focus to a non-editable control, never summon the mobile keyboard.
   const returnTarget = activeBookTrigger?.isConnected ? activeBookTrigger : document.querySelector(".brand");
   returnTarget.focus({ preventScroll: true });
