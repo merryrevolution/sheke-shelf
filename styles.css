@@ -133,7 +133,7 @@ button:active { transform: translateY(1px); }
 .annotation-close { display: block; margin: .6rem 0 0 auto; border: 1px solid var(--line); padding: .35rem .6rem; background: var(--surface); color: var(--accent-strong); font: inherit; cursor: pointer; }
 @font-face {
   font-family: "Sheke HanYi ShuFang";
-  src: url("fonts/HYShuFang55W.ttf") format("truetype");
+  src: url("fonts/HYShuFang55W.woff2") format("woff2");
   font-style: normal;
   font-weight: normal;
   font-display: swap;
