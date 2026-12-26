@@ -254,10 +254,6 @@ function renderBooks(items) {
     author.textContent = book.author;
     const footer = document.createElement("div");
     footer.className = "book-footer";
-    const state = document.createElement("span");
-    state.className = "book-state";
-    state.textContent = book.stateLabel;
-    footer.append(state);
     const button = document.createElement("button");
     button.className = "read-button";
     button.type = "button";

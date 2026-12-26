@@ -5,7 +5,6 @@
       "title": "枪炮、病菌与钢铁：人类社会的命运",
       "author": "贾雷德·戴蒙德",
       "category": "世界史与文明",
-      "stateLabel": "电子版 · 38 节",
       "chapterCount": 38
     },
     {
@@ -13,7 +12,6 @@
       "title": "中国女工：新兴打工阶级的呼唤",
       "author": "潘毅",
       "category": "社会与劳动",
-      "stateLabel": "文字版 · 11 节",
       "chapterCount": 11
     },
     {
@@ -21,7 +19,6 @@
       "title": "工厂男孩",
       "author": "丁燕",
       "category": "社会与劳动",
-      "stateLabel": "文字版 · 13 节",
       "chapterCount": 13
     },
     {
@@ -29,7 +26,6 @@
       "title": "中国古代史（上册，1975）",
       "author": "南京大学历史系中国古代史教研组",
       "category": "中国史与社会发展",
-      "stateLabel": "文字版 · 14 节",
       "chapterCount": 14
     },
     {
@@ -37,7 +33,6 @@
       "title": "中国古代史（中册）",
       "author": "南京大学历史系中国古代史教研组",
       "category": "中国史与社会发展",
-      "stateLabel": "文字版 · 8 节",
       "chapterCount": 8
     },
     {
@@ -45,7 +40,6 @@
       "title": "中国古代史（下册）",
       "author": "南京大学历史系中国古代史教研组",
       "category": "中国史与社会发展",
-      "stateLabel": "文字版 · 3 节",
       "chapterCount": 3
     },
     {
@@ -53,7 +47,6 @@
       "title": "白寿彝史学二十讲套装（十一册）",
       "author": "白至德",
       "category": "中国史与社会发展",
-      "stateLabel": "电子版 · 231 节",
       "chapterCount": 231
     },
     {
@@ -61,7 +54,6 @@
       "title": "反动阶级的圣人——孔子",
       "author": "杨荣国",
       "category": "哲学与思想史",
-      "stateLabel": "电子版 · 9 节",
       "chapterCount": 9
     },
     {
@@ -69,7 +61,6 @@
       "title": "简明世界史：现代部分",
       "author": "北京大学历史系简明世界史编写组",
       "category": "世界史与文明",
-      "stateLabel": "文字版 · 13 节",
       "chapterCount": 13
     },
     {
@@ -77,7 +68,6 @@
       "title": "简明世界史：古代部分",
       "author": "北京大学历史系简明世界史编写组",
       "category": "世界史与文明",
-      "stateLabel": "文字版 · 18 节",
       "chapterCount": 18
     },
     {
@@ -85,7 +75,6 @@
       "title": "简明世界史：近代部分",
       "author": "北京大学历史系简明世界史编写组",
       "category": "世界史与文明",
-      "stateLabel": "文字版 · 17 节",
       "chapterCount": 17
     },
     {
@@ -93,7 +82,6 @@
       "title": "西方哲学史 上",
       "author": "全增嘏",
       "category": "哲学与思想史",
-      "stateLabel": "文字版 · 36 节",
       "chapterCount": 36
     },
     {
@@ -101,7 +89,6 @@
       "title": "西方哲学史 下",
       "author": "全增嘏",
       "category": "哲学与思想史",
-      "stateLabel": "文字版 · 24 节",
       "chapterCount": 24
     },
     {
@@ -109,7 +96,6 @@
       "title": "克里·萨木金的一生",
       "author": "马克西姆·高尔基",
       "category": "文学作品",
-      "stateLabel": "文字版 · 97 节",
       "chapterCount": 97
     },
     {
@@ -117,7 +103,6 @@
       "title": "高尔基自传三部曲",
       "author": "马克西姆·高尔基",
       "category": "文学作品",
-      "stateLabel": "文字版 · 39 节",
       "chapterCount": 39
     },
     {
@@ -125,7 +110,6 @@
       "title": "母亲",
       "author": "马克西姆·高尔基",
       "category": "文学作品",
-      "stateLabel": "文字版 · 59 节",
       "chapterCount": 59
     },
     {
@@ -133,7 +117,6 @@
       "title": "鲁迅全集",
       "author": "鲁迅",
       "category": "文学作品",
-      "stateLabel": "文字版 · 18 卷 · 244 节",
       "chapterManifest": "books/luxun-complete-works/index.json",
       "chapterCount": 244
     },
@@ -142,7 +125,6 @@
       "title": "垄断资本概论——马克思主义的帝国主义理论、历史与当代",
       "author": "马健行、高峰、张帆、色文、薛伯英、张雷声",
       "category": "政治经济学",
-      "stateLabel": "OCR 文字初稿 · 40 节",
       "chapterCount": 40
     }
   ]
