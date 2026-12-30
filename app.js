@@ -19,6 +19,7 @@ const annotationNotice = document.querySelector("#annotation-notice");
 const readerPosition = document.querySelector("#reader-position");
 const readingFontKey = "sheke-reading-font:v1";
 const readingSizeKey = "sheke-reading-size:v1";
+const readingProgressPrefix = "sheke-reading-progress:v1:";
 const readingSizeInput = document.querySelector("#reading-size");
 const readingSizeValue = document.querySelector("#reading-size-value");
 const resetReadingSize = document.querySelector("#reset-reading-size");
@@ -34,6 +35,112 @@ let chapterRequestId = 0;
 let hideControlsTimer = 0;
 let readingPointer = null;
 let contentsReadingScrollTop = 0;
+let isRenderingChapter = false;
+let lastReadingPosition = null;
+let progressFrame = 0;
+let progressTimer = 0;
+
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+function registerFontCacheWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+  const register = () => navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
+}
+
+function clampUnit(value) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function clampRange(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function readSavedProgress(bookId) {
+  if (!bookId) return null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(readingProgressPrefix + bookId));
+    if (!saved || saved.version !== 1 || !Number.isInteger(saved.chapterIndex) || saved.chapterIndex < 0) return null;
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function getReadingTop() {
+  return 16;
+}
+
+function captureReadingPosition() {
+  const blocks = Array.from(chapterContent.children);
+  const top = getReadingTop();
+  const block = blocks.findIndex(el => el.getClientRects().length > 0 && el.getBoundingClientRect().bottom > top);
+  const rect = block >= 0 ? blocks[block].getBoundingClientRect() : null;
+  const scrollTop = window.scrollY;
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  return {
+    atStart: scrollTop <= 2,
+    block,
+    fraction: rect ? clampUnit((top - rect.top) / Math.max(1, rect.height)) : 0,
+    gap: rect ? clampRange(rect.top - top, 0, window.innerHeight) : 0,
+    ratio: max > 0 ? clampUnit(scrollTop / max) : 0
+  };
+}
+
+function restoreReadingPosition(saved) {
+  let top = 0;
+  if (saved && !saved.atStart) {
+    const block = Number.isInteger(saved.block) ? chapterContent.children[saved.block] : null;
+    if (block && block.getClientRects().length > 0) {
+      const rect = block.getBoundingClientRect();
+      const fraction = Number.isFinite(saved.fraction) ? clampUnit(saved.fraction) : 0;
+      const gap = Number.isFinite(saved.gap) ? clampRange(saved.gap, 0, window.innerHeight) : 0;
+      top = window.scrollY + rect.top + fraction * rect.height - getReadingTop() - gap;
+    } else if (Number.isFinite(saved.ratio)) {
+      top = clampUnit(saved.ratio) * Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    }
+  }
+  window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+}
+
+function rememberReadingPosition() {
+  if (isRenderingChapter || !activeBook || readerView.hidden || document.body.classList.contains("reader-contents-open")) return;
+  lastReadingPosition = captureReadingPosition();
+}
+
+function persistReadingProgress() {
+  window.clearTimeout(progressTimer);
+  progressTimer = 0;
+  if (!activeBook || readerView.hidden || !lastReadingPosition) return;
+  try {
+    localStorage.setItem(readingProgressPrefix + activeBook.id, JSON.stringify({
+      version: 1,
+      chapterIndex: activeIndex,
+      position: lastReadingPosition
+    }));
+  } catch { /* Reading continues even if storage is unavailable. */ }
+}
+
+function queueReadingProgress() {
+  if (progressFrame) return;
+  progressFrame = requestAnimationFrame(() => {
+    progressFrame = 0;
+    rememberReadingPosition();
+    window.clearTimeout(progressTimer);
+    progressTimer = window.setTimeout(persistReadingProgress, 250);
+  });
+}
+
+function flushReadingProgress() {
+  if (progressFrame) {
+    cancelAnimationFrame(progressFrame);
+    progressFrame = 0;
+  }
+  rememberReadingPosition();
+  persistReadingProgress();
+}
 
 function applyReadingFont(font, persist = false) {
   const selected = ["hanyi", "fangsong"].includes(font) ? font : "";
@@ -112,8 +219,9 @@ function parseRouteTarget() {
   const params = new URLSearchParams(location.search);
   const bookId = params.get("book") || (location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "");
   const chapterParam = Number.parseInt(params.get("chapter") || "", 10);
-  const chapterIndex = Number.isFinite(chapterParam) && chapterParam > 0 ? chapterParam - 1 : 0;
-  return { bookId, chapterIndex };
+  const hasExplicitChapter = params.has("chapter") && Number.isFinite(chapterParam) && chapterParam > 0;
+  const chapterIndex = hasExplicitChapter ? chapterParam - 1 : 0;
+  return { bookId, chapterIndex, hasExplicitChapter };
 }
 
 function buildBookUrl(bookId, chapterIndex = 0) {
@@ -139,6 +247,10 @@ function syncDocumentTitle(book, chapterTitleText) {
 }
 
 function resetToShelfView(updateHistory = false) {
+  flushReadingProgress();
+  chapterRequestId++;
+  isRenderingChapter = false;
+  lastReadingPosition = null;
   readerView.hidden = true;
   document.body.classList.remove("reading-active", "reader-contents-open");
   setContentsCollapsed(true);
@@ -149,11 +261,12 @@ function resetToShelfView(updateHistory = false) {
   chapters = [];
   activeIndex = 0;
   syncDocumentTitle(null);
+  filterBooks();
   if (updateHistory) history.replaceState(null, "", location.pathname);
 }
 
 async function applyRouteFromLocation(historyMode = "replace") {
-  const { bookId, chapterIndex } = parseRouteTarget();
+  const { bookId, chapterIndex, hasExplicitChapter } = parseRouteTarget();
   if (!bookId || bookId === "shelf") {
     if (!readerView.hidden) resetToShelfView(false);
     return;
@@ -165,10 +278,14 @@ async function applyRouteFromLocation(historyMode = "replace") {
   }
   if (activeBook?.id === target.id && !readerView.hidden) {
     const safeIndex = Math.max(0, Math.min(chapterIndex, Math.max(0, chapters.length - 1)));
-    if (safeIndex !== activeIndex) await showChapter(safeIndex, historyMode);
+    if (safeIndex !== activeIndex) {
+      const saved = readSavedProgress(target.id);
+      const savedPosition = saved && saved.chapterIndex === safeIndex ? saved.position : null;
+      await showChapter(safeIndex, historyMode, savedPosition);
+    }
     return;
   }
-  await openBook(target, activeBookTrigger, chapterIndex, historyMode);
+  await openBook(target, activeBookTrigger, hasExplicitChapter ? chapterIndex : null, historyMode);
 }
 
 function renderCategoryFilters() {
@@ -242,8 +359,9 @@ function renderBooks(items) {
   document.querySelector("#shelf-count").textContent = `${items.length} 本`;
   document.querySelector("#empty-state").hidden = items.length !== 0;
   for (const book of items) {
+    const hasProgress = Boolean(readSavedProgress(book.id));
     const card = document.createElement("article");
-    card.className = "book-card";
+    card.className = hasProgress ? "book-card is-reading" : "book-card";
     const category = document.createElement("p");
     category.className = "book-category";
     category.textContent = book.category;
@@ -257,7 +375,8 @@ function renderBooks(items) {
     const button = document.createElement("button");
     button.className = "read-button";
     button.type = "button";
-    button.textContent = "开始阅读";
+    button.dataset.bookId = book.id;
+    button.textContent = hasProgress ? "继续阅读" : "开始阅读";
     button.addEventListener("click", () => openBook(book, button));
     footer.append(button);
     card.append(createBookCover(book), category, title, author, footer);
@@ -265,7 +384,7 @@ function renderBooks(items) {
   }
 }
 
-async function openBook(book, trigger, initialChapterIndex = 0, historyMode = "push") {
+async function openBook(book, trigger, initialChapterIndex = null, historyMode = "push") {
   const chapterSource = book.chapterManifest || `books/${encodeURIComponent(book.id)}/chapters.json`;
   const response = await fetch(chapterSource);
   if (!response.ok) return;
@@ -273,7 +392,12 @@ async function openBook(book, trigger, initialChapterIndex = 0, historyMode = "p
   activeBook = book;
   activeBookTrigger = trigger;
   chapters = data.chapters || [];
-  const safeIndex = Math.max(0, Math.min(initialChapterIndex, Math.max(0, chapters.length - 1)));
+  const saved = readSavedProgress(book.id);
+  const targetIndex = initialChapterIndex !== null
+    ? initialChapterIndex
+    : (saved && saved.chapterIndex < chapters.length ? saved.chapterIndex : 0);
+  const safeIndex = Math.max(0, Math.min(targetIndex, Math.max(0, chapters.length - 1)));
+  const savedPosition = saved && saved.chapterIndex === safeIndex ? saved.position : null;
   activeIndex = safeIndex;
   shelfView.hidden = true;
   readerView.hidden = false;
@@ -283,7 +407,7 @@ async function openBook(book, trigger, initialChapterIndex = 0, historyMode = "p
   document.querySelector("#shelf-tools").hidden = true;
   readerTitle.textContent = `${book.title} · ${book.author}`;
   renderChapterList();
-  await showChapter(safeIndex, historyMode);
+  await showChapter(safeIndex, historyMode, savedPosition);
 }
 
 function renderChapterList() {
@@ -308,7 +432,10 @@ function setContentsCollapsed(collapsed) {
   const wasOpen = document.body.classList.contains("reader-contents-open");
   const shouldCollapse = Boolean(collapsed);
   const drawerOpen = !desktopReader.matches && !shouldCollapse && !readerView.hidden;
-  if (drawerOpen && !wasOpen) contentsReadingScrollTop = window.scrollY;
+  if (drawerOpen && !wasOpen) {
+    flushReadingProgress();
+    contentsReadingScrollTop = window.scrollY;
+  }
   readerLayout.classList.toggle("is-contents-collapsed", shouldCollapse);
   chapterList.hidden = shouldCollapse;
   contentsPanel.inert = shouldCollapse;
@@ -354,10 +481,12 @@ function setReaderControlsVisible(visible, autoHide = false) {
   }
 }
 
-async function showChapter(index, historyMode = "replace") {
+async function showChapter(index, historyMode = "replace", savedPosition = null) {
   if (!chapters[index]) return;
   const requestId = ++chapterRequestId;
   const bookId = activeBook?.id;
+  isRenderingChapter = true;
+  lastReadingPosition = savedPosition || { atStart: true };
   annotationNotice.hidden = !bookAnnotationSources[bookId];
   annotationNotice.textContent = "本书注释含机器识别内容，尚未全部逐字复核；面板标明核对状态。对应不明的注释不显示。";
   activeIndex = index;
@@ -385,6 +514,7 @@ async function showChapter(index, historyMode = "replace") {
     }
   } catch {
     if (requestId !== chapterRequestId) return;
+    isRenderingChapter = false;
     const message = document.createElement("p");
     message.textContent = "这一节暂时无法加载，请稍后重试。";
     chapterContent.replaceChildren(message);
@@ -399,8 +529,39 @@ async function showChapter(index, historyMode = "replace") {
   const sourceParagraphs = content.paragraphs || [];
   for (const paragraph of sourceParagraphs) chapterContent.append(renderParagraph(paragraph));
   readerPosition.textContent = `${index + 1} / ${chapters.length}`;
-  chapterContent.focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  const images = Array.from(chapterContent.querySelectorAll("img"));
+  if (images.length) await Promise.all(images.map(img => img.decode().catch(() => {})));
+  if (requestId !== chapterRequestId || readerView.hidden) return;
+
+  let anchoredScrollY = 0;
+  let hasRestored = false;
+  const reanchorIfUnmoved = () => {
+    if (!hasRestored || !savedPosition || savedPosition.atStart) return;
+    if (requestId !== chapterRequestId || isRenderingChapter || activeBook?.id !== bookId
+        || activeIndex !== index || readerView.hidden
+        || document.body.classList.contains("reader-contents-open")) return;
+    if (Math.abs(window.scrollY - anchoredScrollY) > 6) return;
+    restoreReadingPosition(savedPosition);
+    anchoredScrollY = window.scrollY;
+    rememberReadingPosition();
+    persistReadingProgress();
+  };
+
+  requestAnimationFrame(() => {
+    if (requestId !== chapterRequestId || readerView.hidden) return;
+    restoreReadingPosition(savedPosition);
+    anchoredScrollY = window.scrollY;
+    hasRestored = true;
+    isRenderingChapter = false;
+    chapterContent.focus({ preventScroll: true });
+    rememberReadingPosition();
+    persistReadingProgress();
+    if (savedPosition && !savedPosition.atStart && document.fonts?.ready && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(reanchorIfUnmoved).catch(() => {});
+    }
+  });
+
   // Show the full chapter immediately; optional notes must not delay reading.
   loadBookAnnotations(bookId).then(annotationData => {
     if (requestId !== chapterRequestId || activeBook?.id !== bookId || readerView.hidden) return;
@@ -409,6 +570,7 @@ async function showChapter(index, historyMode = "replace") {
     for (const [paragraphIndex, annotation] of annotations) {
       chapterContent.children[paragraphIndex]?.replaceWith(renderParagraph(sourceParagraphs[paragraphIndex], annotation));
     }
+    if (annotations.size > 0) reanchorIfUnmoved();
   });
 }
 
@@ -574,11 +736,14 @@ function positionInlineAnnotation(details) {
 window.addEventListener("resize", () => {
   const openAnnotation = chapterContent.querySelector(".inline-annotation[open]");
   if (openAnnotation) positionInlineAnnotation(openAnnotation);
-});
+  queueReadingProgress();
+}, { passive: true });
 window.addEventListener("scroll", () => {
   const openAnnotation = chapterContent.querySelector(".inline-annotation[open]");
   if (openAnnotation) positionInlineAnnotation(openAnnotation);
+  queueReadingProgress();
 }, { passive: true });
+if ("onscrollend" in window) window.addEventListener("scrollend", flushReadingProgress, { passive: true });
 
 function appendParagraphWithAnnotations(paragraph, body, annotations) {
   let cursor = 0;
@@ -682,11 +847,52 @@ readerView.addEventListener("keydown", event => {
 });
 
 document.querySelectorAll("button[data-reading-font]").forEach(button => {
-  button.addEventListener("click", () => applyReadingFont(button.dataset.readingFont, true));
+  button.addEventListener("click", () => {
+    const preserve = !readerView.hidden && activeBook && !isRenderingChapter;
+    const pos = preserve ? captureReadingPosition() : null;
+    const bookAtChoice = activeBook;
+    const indexAtChoice = activeIndex;
+    const font = button.dataset.readingFont;
+    applyReadingFont(font, true);
+    if (preserve && pos) {
+      restoreReadingPosition(pos);
+      const scrollAfterChoice = window.scrollY;
+      rememberReadingPosition();
+      persistReadingProgress();
+      if (document.fonts?.ready) {
+        document.fonts.ready.then(() => {
+          if (document.documentElement.dataset.readingFont !== font) return;
+          if (activeBook !== bookAtChoice || activeIndex !== indexAtChoice || isRenderingChapter || readerView.hidden) return;
+          if (Math.abs(window.scrollY - scrollAfterChoice) > 6) return;
+          restoreReadingPosition(pos);
+          rememberReadingPosition();
+          persistReadingProgress();
+        }).catch(() => {});
+      }
+    }
+  });
 });
 
-readingSizeInput.addEventListener("input", () => applyReadingSize(readingSizeInput.value, true));
-resetReadingSize.addEventListener("click", () => applyReadingSize(null, true));
+readingSizeInput.addEventListener("input", () => {
+  const preserve = !readerView.hidden && activeBook && !isRenderingChapter;
+  const pos = preserve ? captureReadingPosition() : null;
+  applyReadingSize(readingSizeInput.value, true);
+  if (preserve && pos) {
+    restoreReadingPosition(pos);
+    rememberReadingPosition();
+    persistReadingProgress();
+  }
+});
+resetReadingSize.addEventListener("click", () => {
+  const preserve = !readerView.hidden && activeBook && !isRenderingChapter;
+  const pos = preserve ? captureReadingPosition() : null;
+  applyReadingSize(null, true);
+  if (preserve && pos) {
+    restoreReadingPosition(pos);
+    rememberReadingPosition();
+    persistReadingProgress();
+  }
+});
 
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
@@ -719,16 +925,23 @@ desktopReader.addEventListener("change", () => {
 });
 
 document.querySelector("#back-button").addEventListener("click", () => {
+  const closedBookId = activeBook?.id;
   resetToShelfView(true);
   // Return focus to a non-editable control, never summon the mobile keyboard.
-  const returnTarget = activeBookTrigger?.isConnected ? activeBookTrigger : document.querySelector(".brand");
+  const returnTarget = (closedBookId && bookList.querySelector(`[data-book-id="${CSS.escape(closedBookId)}"]`))
+    || (activeBookTrigger?.isConnected ? activeBookTrigger : document.querySelector(".brand"));
   returnTarget.focus({ preventScroll: true });
 });
 
 // Do not restore an editing session when returning through browser history.
 // Explicit taps and keyboard navigation can still focus search normally.
 window.addEventListener("pagehide", () => {
+  flushReadingProgress();
   if (document.activeElement === search) search.blur();
+});
+window.addEventListener("beforeunload", flushReadingProgress);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushReadingProgress();
 });
 window.addEventListener("pageshow", event => {
   if (event.persisted && document.activeElement === search) search.blur();
@@ -746,3 +959,4 @@ window.addEventListener("popstate", () => {
 
 window.addEventListener("sheke-theme-change", syncReaderSurface);
 syncReaderSurface();
+registerFontCacheWorker();
